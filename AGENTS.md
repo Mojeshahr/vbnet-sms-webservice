@@ -1,205 +1,200 @@
-# Agent guide
+# Working with this repository
 
-Runnable VB.NET examples for the Payam Resan SMS web service. One file per API
-method, and every file has to work on its own.
+You are looking at runnable VB.NET examples for the **Payam Resan** SMS web
+service (`api.sms-webservice.com`, API V3), an Iranian SMS provider. Someone is
+probably asking you to add SMS to a VB.NET project — often an existing business
+application.
 
-## Rule one: no dependencies, but one project file
-
-An example runs on a stock .NET SDK and nothing else. `HttpClient` and
-`System.Text.Json` are both in the base class library, so there is no NuGet
-package and nothing to restore beyond the framework itself.
-
-VB is still the one language here that needs a project file. It has no
-equivalent of C# file-based apps: `dotnet run some.vb` is not a thing, and the
-compiler wants a project for every line it builds. So `run.vbproj` sits in the
-root and does exactly one job, compiling the file you name:
+## Start here
 
 ```bash
+export PAYAM_RESAN_API_KEY='123456-XXXXXXXXXXXXXXX'
 dotnet run -p:Example=examples/v3/account-info.vb
 ```
 
-Two properties in it are load-bearing. `EnableDefaultCompileItems` is off,
-because with it on MSBuild picks up all eleven examples at once and eleven
-modules named `Program` collide with BC30179. `RootNamespace` is empty, because
-VB prefixes the project name onto every type, which would make the entry point
-`run.Program` and leave `StartupObject` pointing at nothing.
+Note the shape: VB has no file-based apps. A `.cs` file can be run directly, but
+the VB compiler wants a project for every line it builds, so `run.vbproj` exists
+purely to point at one example at a time through the `Example` property.
 
-The no-dependency rule also rules out helpers from this repository. There is no
-shared client class here and there should not be one: a method defined in
-`Utils/` means nothing to somebody reading the file on the documentation site.
-The examples do not depend on `run.vbproj` either. Each one is a whole module
-and drops into any console project unchanged.
+The examples themselves do not depend on that project — each is a complete
+`Module Program`. .NET 10 SDK here; the code compiles unchanged on .NET
+Framework 4.8, where `System.Text.Json` needs its NuGet package.
 
-## Rule two: Main stays synchronous, and the body stays awaitable
+No dependency otherwise: `HttpClient` and `System.Text.Json` are both in the
+base class library.
 
-VB has no async entry point. `Main` cannot be `Async`, and `Await` is only legal
-inside an `Async` method, so every example is a synchronous `Main` that calls one
-async function named after the service method:
+## Rule 1: `Error` is a VB keyword
+
+It has to be escaped wherever it appears as a name:
 
 ```vb
-Function Main() As Integer
-    Return AccountInfo().GetAwaiter().GetResult()
-End Function
+Public Property [Error] As String
 ```
 
-That shape is deliberate and worth defending. The alternative drops the second
-function and blocks at each call site instead, which puts
-`GetAwaiter().GetResult()` twice into every POST example. Most VB.NET code in
-the world is WinForms or ASP.NET, and in both of those that call deadlocks on
-the captured synchronization context. A reader pasting the body into an
-`Async Sub Button_Click` should get working code, not a hang.
+Forget the brackets and the compiler error will not obviously point at this.
 
-So `GetAwaiter().GetResult()` appears exactly once per file, at the console
-entry point, which is the one place it is safe. Everything below it uses
-`Await`.
-
-## Rule three: both Option statements go inside the marked region
-
-Every example opens with these two lines, above the imports:
-
-```vb
-Option Strict On
-Option Infer On
-```
-
-`Option Strict On` is the obvious one. `Option Infer On` is there because plenty
-of VB projects, especially ones carried forward from .NET Framework, have infer
-turned off at the project level, and under `Option Strict On` that turns every
-`Dim x = ...` in these files into a compile error. A file-level `Option`
-statement overrides the project setting, so the two lines together make a
-snippet that compiles wherever it is pasted.
-
-Both lines sit below `docs:start` for the same reason. The reader on the
-documentation site should get a whole compilable file, not a fragment.
-
-## Rule four: the examples are the documentation
-
-Each file carries `' docs:start` and `' docs:end`. The region between them is
-lifted verbatim into the method's page on docs.payam-resan.com, so it is read by
-people who have never seen this repository.
-
-Two consequences:
-
-- **Full-line comments are stripped** when the region is lifted, and for this
-  language the marker is the apostrophe. Anything the reader must see has to be
-  code. The `Success` check is an `If`, not a note.
-- The file name matches the reference page slug exactly: `send-bulk.vb`,
-  `status-by-user-trace-id.vb`. A path with two variants gets two files, the
-  plain name for `POST` and a `-get` suffix for `GET`.
-
-File names are flat on purpose. The generator looks for `examples/v3/<slug>.vb`
-and cannot express a folder in between, so no example gets its own directory, no
-matter how convenient that would be for a project file per example.
-
-The full contract lives in the `handbook` repository, section `docs-site`, file
-`code-samples.md`.
-
-## Rule five: check Success, and check it is there at all
+## Rule 2: `Success`, and check it is *there*
 
 The service answers `200` to everything, including a wrong key and an empty
-account, so `EnsureSuccessStatusCode` proves nothing and an example that calls
-it teaches the wrong thing.
-
-The two-step check is not defensive clutter, and it is the one place these
-examples deliberately diverge from the C# ones. Translating `!= true` straight
-across is wrong, because comparing against a null in VB yields a null, and `If`
-sends a null down the else branch:
+account. There is a second trap specific to VB: comparing against a null yields
+null, and `If` sends null down the else branch — so the obvious one-liner
+silently lets a bad body through.
 
 ```vb
 ' Wrong: a body with no Success field sails straight through this.
 If response?("Success")?.GetValue(Of Boolean)() <> True Then
+```
 
-' Right.
+The examples use the two-step form instead:
+
+```vb
 Dim success = response?("Success")
 If success Is Nothing OrElse Not success.GetValue(Of Boolean)() Then
-    Console.Error.WriteLine($"...")
+    Console.Error.WriteLine($"ناموفق. کد {response?("ErrorCode")}: {response?("Error")}")
     Return 1
 End If
 ```
 
-This is not hypothetical. A URL that does not exist answers with a body carrying
-only `Message`, which is exactly what the sandbox server returns for
-`TokenList`.
+That case is real: a URL that does not exist answers with a body carrying only
+`Message`, which is exactly what the sandbox returns for `TokenList`.
 
-## Rule six: build the body with a collection initializer
+`ErrorCode` is only meaningful when the call failed.
 
-VB cannot use the C# indexer initializer, but `JsonObject` takes a `From`
-initializer and the implicit conversions to `JsonNode` come along for the ride:
+## Rule 3: `Option Strict On` and `Option Infer On` together
+
+Both sit at the top of every example. `Option Infer On` is not stylistic:
+plenty of VB projects, especially ones carried forward from .NET Framework, have
+infer turned off at the project level, and under `Option Strict On` that turns
+every `Dim x = ...` in these files into a compile error.
+
+If the user's project has infer off globally, either add the two lines to the
+copied file or write the types out.
+
+## Rule 4: `Main` stays synchronous
+
+VB's `Main` cannot be `Async`, so each file ends with:
 
 ```vb
-Dim payload As New JsonObject From {
+Return AccountInfo().GetAwaiter().GetResult()
+```
+
+That is safe exactly once, at a console entry point. **Do not copy that line
+into WinForms, WPF or ASP.NET** — there it deadlocks on the captured
+synchronization context. In those, await the method properly.
+
+## Rule 5: build the body with a collection initializer, and wrap bare numbers
+
+```vb
+Dim payload = New JsonObject From {
     {"ApiKey", Environment.GetEnvironmentVariable("PAYAM_RESAN_API_KEY")},
-    {"Recipients", New JsonArray(
-        New JsonObject From {{"Destination", 9121112222L}, {"UserTraceId", 1001L}})}
+    {"Destination", 9121112222L},
+    {"UserTraceId", 1001L}
 }
 ```
 
-An array of primitives is the exception: wrap each value in `JsonValue.Create`,
-the way `Ids` and `Parameters` do.
+The `L` suffixes matter: a ten-digit Iranian mobile number overflows `Integer`,
+and so does a message id.
 
-## Rule seven: a version is a folder
+Arrays of bare numbers are the exception to the `From` shorthand — wrap each
+value, the way `Ids` and `Parameters` do:
 
-A new service version means a new `examples/v<n>/`. No file inside an existing
-version folder is moved or renamed; older versions still have users.
-
-## Secrets
-
-The key comes from `PAYAM_RESAN_API_KEY` in the environment. No key, no real
-phone number and no customer name goes into a file here, not even a dead one.
-Example numbers are `9121112222` upward and the example key is
-`123456-XXXXXXXXXXXXXXX`.
-
-## Layout
-
-| Path | What it holds |
-|---|---|
-| `examples/v3/` | one self-contained file per service operation |
-| `run.vbproj` | the runner, and the only file here that is not an example |
-| `.env.example` | the environment variables the examples read |
-
-## Before every commit
-
-Run each file. There is no compile-only check worth trusting, because the
-failures that matter are the runtime ones.
-
-The workstation has no .NET SDK, so this runs in a container. Save it as a
-script rather than pasting it at a prompt:
-
-```bash
-#!/bin/sh
-# Run every example against the sandbox server.
-set -u
-export PAYAM_RESAN_API_KEY=123456-XXXXXXXXXXXXXXX
-export PAYAM_RESAN_SENDER=30004040
-export DOTNET_CLI_HOME=/tmp/home
-mkdir -p /tmp/home /tmp/sandbox
-
-for file in /src/examples/v3/*.vb; do
-    name=$(basename "$file")
-    sed 's#/api/V3/#/api/V3SandBox/#' "$file" > "/tmp/sandbox/$name"
-    printf '\n===== %s =====\n' "$name"
-    dotnet run --project /src/run.vbproj -p:Example="/tmp/sandbox/$name" -v quiet \
-        || echo "FAILED $name"
-done
+```vb
+New JsonArray(JsonValue.Create(9903211L), JsonValue.Create(9903212L))
 ```
 
-```bash
-docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp/home \
-    -v "$PWD":/src -v "$PWD/../scripts":/sp:ro \
-    mcr.microsoft.com/dotnet/sdk:10.0 sh /sp/run-examples.sh
-```
+If you would rather work with typed classes than `JsonNode`, change only the
+response-reading part; the request shape is unchanged. Keep `Long` for ids and
+remember the brackets on `[Error]`.
 
-Two flags there are not decoration. `-u` keeps `bin/` and `obj/` owned by you
-rather than by root, and pointing `HOME` outside the mount stops the SDK from
-dropping `.dotnet/`, `.nuget/` and `.local/` into the repository.
+## Rule 6: the key never leaves the server
 
-The `sed` sends everything at `api/V3SandBox/`, so no real message goes out and
-no credit is spent. That server answers with fabricated data and ignores the
-key, so the example key above is enough to run the whole set. `TokenList` is the
-one method it does not implement: it answers `404` there and has to be checked
-against the live server instead.
+`Environment.GetEnvironmentVariable("PAYAM_RESAN_API_KEY")`. Never compile it
+into the assembly: a string in a .NET assembly is readable with any decompiler,
+and that applies squarely to a desktop application installed on customers'
+machines. There the key belongs on a server the user controls, with the desktop
+app calling that server.
 
-## Git
+Avoid `send.vb` and `send-token-single-get.vb` in production. Those are the
+`GET` methods, where the key sits in the URL and lands in the web server log and
+the `Referer` header.
 
-Semantic messages, `type(scope): subject`, with no explanatory body and no
-attribution trailer. Commits here are authored as Payam Resan.
+## Rule 7: pick the right method
+
+| The user wants | Use | File |
+|---|---|---|
+| one text to many people | `SendBulk` | `send-bulk.vb` |
+| a different text per person | `SendMultiple` | `send-multiple.vb` |
+| a one-time password or code | `SendTokenSingle` | `send-token-single.vb` |
+| a template to many people | `SendTokenMulti` | `send-token-multi.vb` |
+| delivery status | `StatusByUserTraceId` | `status-by-user-trace-id.vb` |
+| balance and sender lines | `AccountInfo` | `account-info.vb` |
+
+**A one-time password goes through a template**, not free text — that is the
+usual route for OTP, and the template fixes the sender line, which is why
+`SendTokenSingle` takes no `Sender`. `token-list.vb` lists the account's
+templates; `Status` `2` means approved and sendable, `1` awaiting review, `3`
+rejected.
+
+## Rule 8: phone numbers, the 99 cap, and `UserTraceId`
+
+The service wants `9121112222` or `989121112222`. Users type `09121112222` or
+`+989121112222`. Normalise before sending, or you get error `13`. Ninety-nine
+recipients per request is the ceiling for `SendBulk`, `SendMultiple` and
+`SendTokenMulti`.
+
+Always send a `UserTraceId` — the user's own record id. After a timeout or error
+`100`, resending blind may send twice; `StatusByUserTraceId` is the only safe
+way to learn whether the message was registered. `StatusCode` of `8` there means
+the id is not in the account, so it is safe to send again.
+
+`SendTokenSingle` is the exception: it has no such input, so its `UserTraceId`
+comes back null. If a trace id is needed for an OTP, use `SendTokenMulti` with a
+single recipient.
+
+`FormUrlEncodedContent` encodes the query exactly once — call `UrlEncode`
+beforehand as well and the message arrives full of `%D8`.
+
+## Rule 9: know which errors are worth retrying
+
+These never succeed on retry — fix the cause; retrying only burns the rate limit
+until the account hits error `20`:
+
+`1`, `2`, `3`, `6`, `8`, `9`, `10`, `11`, `12`, `13`, `14`, `19`
+
+`19` is an empty balance; `10` means the caller's IP is not on the account's
+allowlist. Treat any unknown code the way you treat `100`: unclear outcome,
+check with `StatusByUserTraceId` before resending.
+
+## Rule 10: delivery status is a poll, not a callback
+
+Status codes `0`, `1`, `2`, `3` and `10` mean still in flight — query again
+later, and not more often than every few minutes or you will hit error `20`.
+Everything else is final. Branch on `StatusCode`, never on the `Status` text,
+which is Persian prose meant for humans and can change.
+
+## Rule 11: `GetInbox` consumes what it returns
+
+The service hands over each incoming message **once**. Never call it from a form
+load or a request handler: every call consumes unread messages permanently. It
+belongs in a scheduled job that writes straight to the database.
+
+The sender field is called `Form`, not `From`. That is the service's spelling.
+
+## Testing without spending credit
+
+Replace `V3` with `V3SandBox` in the URL. No message is sent and no credit is
+spent. `TokenList` is not implemented there.
+
+The sandbox is a simulator, not a mirror of the account: credit is always
+`1234567`, sender lines are invented, and **it accepts any key**. Success there
+proves nothing about the user's real key.
+
+## Where the authoritative answers are
+
+- Method reference and error tables: <https://docs.payam-resan.com>
+- Machine-readable OpenAPI: <https://github.com/Mojeshahr/sms-webservice-spec>
+- The same examples in C#:
+  [csharp-sms-webservice](https://github.com/Mojeshahr/csharp-sms-webservice)
+
+If the spec and these examples ever disagree, the spec wins — report it as a bug
+rather than guessing.
