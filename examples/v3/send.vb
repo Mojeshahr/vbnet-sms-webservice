@@ -33,7 +33,7 @@ Module Program
 
         ' FormUrlEncodedContent دقیقاً یک بار encode می‌کند. اگر متن را خودتان هم
         ' پیش از این UrlEncode کنید، پیامک با نویسه‌های %D8 به گوشی می‌رسد.
-        Dim url = "https://api.sms-webservice.com/api/V3/Send?" &
+        Dim url = "https://www.payam-resan.com/api/V3/Send?" &
             Await New FormUrlEncodedContent(query).ReadAsStringAsync()
 
         Using http As New HttpClient With {.Timeout = TimeSpan.FromSeconds(30)}

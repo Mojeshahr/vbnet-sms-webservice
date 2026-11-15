@@ -32,7 +32,7 @@ Module Program
             {"p1", "123456"}
         }
 
-        Dim url = "https://api.sms-webservice.com/api/V3/SendTokenSingle?" &
+        Dim url = "https://www.payam-resan.com/api/V3/SendTokenSingle?" &
             Await New FormUrlEncodedContent(query).ReadAsStringAsync()
 
         Using http As New HttpClient With {.Timeout = TimeSpan.FromSeconds(30)}

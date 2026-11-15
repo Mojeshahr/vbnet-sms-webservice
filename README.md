@@ -70,6 +70,8 @@ dotnet run -p:Example=examples/v3/account-info.vb
 | [token-list.vb](examples/v3/token-list.vb) | `TokenList` | فهرست قالب‌ها |
 | [send-token-single.vb](examples/v3/send-token-single.vb) | `SendTokenSingle` | ارسال قالب به یک شماره |
 | [send-token-single-get.vb](examples/v3/send-token-single-get.vb) | `SendTokenSingle` | همان، با `GET` |
+| [send-token-single-concat-param.vb](examples/v3/send-token-single-concat-param.vb) | `SendTokenSingleConcatParam` | مقادیر قالب در رشته `p` با جداکننده نقطه‌ویرگول |
+| [send-token-single-concat-param-get.vb](examples/v3/send-token-single-concat-param-get.vb) | `SendTokenSingleConcatParam` | همان، با `GET` |
 | [send-token-multi.vb](examples/v3/send-token-multi.vb) | `SendTokenMulti` | یک قالب، چند گیرنده |
 | [status-by-id.vb](examples/v3/status-by-id.vb) | `StatusById` | وضعیت با شناسه سامانه |
 | [status-by-user-trace-id.vb](examples/v3/status-by-user-trace-id.vb) | `StatusByUserTraceId` | وضعیت با شناسه خودتان |
