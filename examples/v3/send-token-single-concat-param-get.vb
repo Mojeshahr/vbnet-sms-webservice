@@ -37,6 +37,7 @@ Module Program
             Await New FormUrlEncodedContent(query).ReadAsStringAsync()
 
         Using http As New HttpClient With {.Timeout = TimeSpan.FromSeconds(30)}
+            http.DefaultRequestHeaders.Add("source-app", "fsc-vbnet")
             Dim response = JsonNode.Parse(Await http.GetStringAsync(url))
 
             Dim success = response?("Success")

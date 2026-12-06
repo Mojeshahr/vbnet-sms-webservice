@@ -31,6 +31,7 @@ Module Program
         }
 
         Using http As New HttpClient With {.Timeout = TimeSpan.FromSeconds(30)}
+            http.DefaultRequestHeaders.Add("source-app", "fsc-vbnet")
             Dim body As New StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json")
             Dim answer = Await http.PostAsync("https://www.payam-resan.com/api/V3/StatusById", body)
             Dim response = JsonNode.Parse(Await answer.Content.ReadAsStringAsync())

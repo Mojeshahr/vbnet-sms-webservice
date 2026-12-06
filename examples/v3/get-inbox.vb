@@ -4,6 +4,9 @@
 ' خودتان دوره‌ای صدایش بزنید. فاصله را کمتر از چند دقیقه نگذارید، وگرنه به
 ' خطای ۲۰ می‌خورید.
 '
+' هر پیام فقط یک بار دریافت می‌شود و برای همیشه از صندوق حذف می‌شود.
+' این متد را در کار زمان‌بندی‌شده اجرا کنید و پیام‌ها را بلافاصله ذخیره کنید.
+'
 ' جز کتابخانه استاندارد دات‌نت به چیزی وابسته نیست. کپی کنید و در پروژه
 ' خودتان اجرا کنید.
 '
@@ -30,6 +33,7 @@ Module Program
         }
 
         Using http As New HttpClient With {.Timeout = TimeSpan.FromSeconds(30)}
+            http.DefaultRequestHeaders.Add("source-app", "fsc-vbnet")
             Dim body As New StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json")
             Dim answer = Await http.PostAsync("https://www.payam-resan.com/api/V3/GetInbox", body)
             Dim response = JsonNode.Parse(Await answer.Content.ReadAsStringAsync())

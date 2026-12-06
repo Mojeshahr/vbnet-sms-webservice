@@ -3,8 +3,8 @@
 ' برای پیدا کردن TemplateKey که متدهای ارسال قالب لازم دارند. این متد هم مثل
 ' AccountInfo از بررسی اعتبار معاف است.
 '
-' روی سرور آزمایشی پیاده نشده و ۴۰۴ می‌دهد؛ همین متد را از سرور عملیاتی صدا
-' بزنید، چیزی نمی‌فرستد و اعتباری مصرف نمی‌کند.
+' سرور آزمایشی فهرستی ساختگی برمی‌گرداند؛ قالب‌های واقعی حساب را از سرور
+' عملیاتی بگیرید. این متد چیزی نمی‌فرستد و اعتباری مصرف نمی‌کند.
 '
 ' جز کتابخانه استاندارد دات‌نت به چیزی وابسته نیست. کپی کنید و در پروژه
 ' خودتان اجرا کنید.
@@ -32,6 +32,7 @@ Module Program
         }
 
         Using http As New HttpClient With {.Timeout = TimeSpan.FromSeconds(30)}
+            http.DefaultRequestHeaders.Add("source-app", "fsc-vbnet")
             Dim body As New StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json")
             Dim answer = Await http.PostAsync("https://www.payam-resan.com/api/V3/TokenList", body)
             Dim response = JsonNode.Parse(Await answer.Content.ReadAsStringAsync())

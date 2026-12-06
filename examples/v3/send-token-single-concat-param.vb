@@ -34,6 +34,7 @@ Module Program
         }
 
         Using http As New HttpClient With {.Timeout = TimeSpan.FromSeconds(30)}
+            http.DefaultRequestHeaders.Add("source-app", "fsc-vbnet")
             Dim body As New StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json")
             Dim answer = Await http.PostAsync("https://www.payam-resan.com/api/V3/SendTokenSingleConcatParam", body)
             Dim response = JsonNode.Parse(Await answer.Content.ReadAsStringAsync())
@@ -44,7 +45,7 @@ Module Program
                 Return 1
             End If
 
-            ' این متد UserTraceId در ورودی ندارد، پس در پاسخ null برمی‌گردد. اگر
+            ' این متد UserTraceId در ورودی ندارد؛ فیلد پاسخ nullable است و مقدارش را سرویس تعیین می‌کند. اگر
             ' شناسه پی‌گیری لازم دارید، SendTokenMulti را حتی برای یک گیرنده هم
             ' می‌شود به کار برد.
             For Each message In response("Result").AsArray()
