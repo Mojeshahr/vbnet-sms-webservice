@@ -18,11 +18,11 @@ compiler wants a project for every line it builds. So `run.vbproj` sits in the
 root and does exactly one job, compiling the file you name:
 
 ```bash
-dotnet run -p:Example=examples/v3/account-info.vb
+dotnet run -p:Example=examples/v4/get-account-info.vb
 ```
 
 Two properties in it are load-bearing. `EnableDefaultCompileItems` is off,
-because with it on MSBuild picks up all eleven examples at once and eleven
+because with it on MSBuild picks up all examples at once and their
 modules named `Program` collide with BC30179. `RootNamespace` is empty, because
 VB prefixes the project name onto every type, which would make the entry point
 `run.Program` and leave `StartupObject` pointing at nothing.
@@ -41,7 +41,7 @@ async function named after the service method:
 
 ```vb
 Function Main() As Integer
-    Return AccountInfo().GetAwaiter().GetResult()
+    Return GetAccountInfo().GetAwaiter().GetResult()
 End Function
 ```
 
@@ -85,44 +85,46 @@ Two consequences:
 
 - **Full-line comments are stripped** when the region is lifted, and for this
   language the marker is the apostrophe. Anything the reader must see has to be
-  code. The `Success` check is an `If`, not a note.
+  code. The `success` check is an `If`, not a note.
 - The file name matches the reference page slug exactly: `send-bulk.vb`,
   `status-by-user-trace-id.vb`. A path with two variants gets two files, the
   plain name for `POST` and a `-get` suffix for `GET`.
 
-File names are flat on purpose. The generator looks for `examples/v3/<slug>.vb`
-and cannot express a folder in between, so no example gets its own directory, no
-matter how convenient that would be for a project file per example.
+File names are flat on purpose. The generator looks for `examples/v4/<slug>.vb`
+(and `examples/v3/<slug>.vb` for V3) and cannot express a folder in between, so
+no example gets its own directory, no matter how convenient that would be for
+a project file per example.
 
-The full contract lives in the `handbook` repository, section `docs-site`, file
-`code-samples.md`.
+The API reference is available at [docs.payam-resan.com](https://docs.payam-resan.com).
 
-## Rule five: check Success, and check it is there at all
+## Rule five: check success, and check it is there at all
 
-The service answers `200` to everything, including a wrong key and an empty
-account, so `EnsureSuccessStatusCode` proves nothing and an example that calls
-it teaches the wrong thing.
-
-The two-step check is not defensive clutter, and it is the one place these
-examples deliberately diverge from the C# ones. Translating `!= true` straight
-across is wrong, because comparing against a null in VB yields a null, and `If`
-sends a null down the else branch:
+V4 uses `success`, `errorCode`, `error`, `moreInfo` and `result`. V3 uses
+`Success`, `ErrorCode`, `Error` and `Result`. Every operation documents HTTP
+`200`, `429` and `default` responses; HTTP errors may lack the normal envelope.
+HTTP `200` alone does not prove that the operation succeeded.
 
 ```vb
-' Wrong: a body with no Success field sails straight through this.
-If response?("Success")?.GetValue(Of Boolean)() <> True Then
+' Wrong: a body with no success field sails straight through this.
+If response?("success")?.GetValue(Of Boolean)() <> True Then
 
 ' Right.
-Dim success = response?("Success")
+Dim success = response?("success")
 If success Is Nothing OrElse Not success.GetValue(Of Boolean)() Then
     Console.Error.WriteLine($"...")
     Return 1
 End If
 ```
 
-This is not hypothetical. A URL that does not exist answers with a body carrying
-only `Message`, which is exactly what the sandbox server returns for
-`TokenList`.
+A route or server error can return a body containing only `Message`. Do not
+read result fields before checking success. Preserve V4's string ids and exact
+field casing, including the uppercase parameters in the two GET variants.
+Every request sends the HTTP header `source-app: fsc-vbnet`.
+
+The complete V4 and V3 operation tables live in [README.en.md](README.en.md)
+and [README.md](README.md). Keep both tables aligned with the corresponding
+version's example files and specification. Lead usage instructions with V4;
+label V3 material as compatibility reference.
 
 ## Rule six: build the body with a collection initializer
 
@@ -131,14 +133,15 @@ initializer and the implicit conversions to `JsonNode` come along for the ride:
 
 ```vb
 Dim payload As New JsonObject From {
-    {"ApiKey", Environment.GetEnvironmentVariable("PAYAM_RESAN_API_KEY")},
-    {"Recipients", New JsonArray(
-        New JsonObject From {{"Destination", 9121112222L}, {"UserTraceId", 1001L}})}
+    {"apiKey", Environment.GetEnvironmentVariable("PAYAM_RESAN_API_KEY")},
+    {"recipients", New JsonArray(
+        New JsonObject From {{"destination", 9121112222L}, {"userTraceId", "1001"}})}
 }
 ```
 
 An array of primitives is the exception: wrap each value in `JsonValue.Create`,
-the way `Ids` and `Parameters` do.
+the way `ids` and `parameters` do. Keep V4 message, tracking, group and
+campaign ids as strings; phone numbers and sender lines remain `Long` values.
 
 ## Rule seven: a version is a folder
 
@@ -156,7 +159,8 @@ Example numbers are `9121112222` upward and the example key is
 
 | Path | What it holds |
 |---|---|
-| `examples/v3/` | one self-contained file per service operation |
+| [examples/v4/](examples/v4/) | 26 standalone examples for the recommended version |
+| [examples/v3/](examples/v3/) | 13 standalone examples for compatibility |
 | `run.vbproj` | the runner, and the only file here that is not an example |
 | `.env.example` | the environment variables the examples read |
 
@@ -165,42 +169,41 @@ Example numbers are `9121112222` upward and the example key is
 Run each file. There is no compile-only check worth trusting, because the
 failures that matter are the runtime ones.
 
-The workstation has no .NET SDK, so this runs in a container. Save it as a
-script rather than pasting it at a prompt:
+Use the .NET 10 SDK. Run copies of the examples against their sandbox URLs,
+leaving production URLs in the repository:
 
 ```bash
 #!/bin/sh
-# Run every example against the sandbox server.
-set -u
+set -eu
 export PAYAM_RESAN_API_KEY=123456-XXXXXXXXXXXXXXX
 export PAYAM_RESAN_SENDER=30004040
-export DOTNET_CLI_HOME=/tmp/home
-mkdir -p /tmp/home /tmp/sandbox
+# Sandbox sample ids; use real ids only when working with production.
+export PAYAM_RESAN_GROUP_ID=510000000000000001
+export PAYAM_RESAN_CAMPAIGN_ID=520000000000000001
+sandbox_dir=$(mktemp -d)
+trap 'rm -rf "$sandbox_dir"' EXIT
 
-for file in /src/examples/v3/*.vb; do
-    name=$(basename "$file")
-    sed 's#/api/V3/#/api/V3SandBox/#' "$file" > "/tmp/sandbox/$name"
-    printf '\n===== %s =====\n' "$name"
-    dotnet run --project /src/run.vbproj -p:Example="/tmp/sandbox/$name" -v quiet \
-        || echo "FAILED $name"
+for version in v4 v3; do
+    mkdir -p "$sandbox_dir/$version"
+    for file in examples/"$version"/*.vb; do
+        name=${file##*/}
+        if [ "$version/$name" = v4/send-multiple.vb ]; then
+            echo "SKIP $file: unavailable in sandbox; validate locally"
+            continue
+        fi
+        copy="$sandbox_dir/$version/$name"
+        sed -e 's#/uapi/v4/#/uapi/v4/sandbox/#g' \
+            -e 's#/api/V3/#/api/V3SandBox/#g' "$file" > "$copy"
+        dotnet run --project run.vbproj -p:Example="$copy" -v quiet
+    done
 done
 ```
 
-```bash
-docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp/home \
-    -v "$PWD":/src -v "$PWD/../scripts":/sp:ro \
-    mcr.microsoft.com/dotnet/sdk:10.0 sh /sp/run-examples.sh
-```
-
-Two flags there are not decoration. `-u` keeps `bin/` and `obj/` owned by you
-rather than by root, and pointing `HOME` outside the mount stops the SDK from
-dropping `.dotnet/`, `.nuget/` and `.local/` into the repository.
-
-The `sed` sends everything at `api/V3SandBox/`, so no real message goes out and
-no credit is spent. That server answers with fabricated data and ignores the
-key, so the example key above is enough to run the whole set. `TokenList` is the
-one method it does not implement: it answers `404` there and has to be checked
-against the live server instead.
+Sandbox responses are simulated. They do not verify production keys, permissions
+or delivery. `SendMultiple` is unavailable in the V4 sandbox; compile it and
+validate its request and response with a local fixture instead. Do not treat
+HTTP `404` or `405` as a passing check. V3 `TokenList` returns simulated templates.
+No production sends are needed for these checks.
 
 ## Git
 

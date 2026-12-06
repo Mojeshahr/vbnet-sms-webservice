@@ -7,9 +7,10 @@
 <h1>VB.NET examples for the Payam Resan SMS web service</h1>
 
 Talk to the <a href="https://payam-resan.com"><b>Payam Resan SMS panel</b></a> from VB.NET<br>
-One runnable file per API method, with no dependencies
+One runnable file per API method, with no dependencies<br>
+V4 is recommended for new integrations; V3 remains available for compatibility
 
-[![API](https://img.shields.io/badge/API-V3-0a7cbd)](https://payam-resan.com)
+[![API](https://img.shields.io/badge/API-V4%20%26%20V3-0a7cbd)](https://payam-resan.com)
 [![.NET](https://img.shields.io/badge/.NET-10-512bd4)](https://dotnet.microsoft.com)
 [![Dependencies](https://img.shields.io/badge/dependencies-none-2ea44f)](#quick-start)
 [![License](https://img.shields.io/badge/license-MIT-6e7781)](LICENSE)
@@ -23,143 +24,326 @@ One runnable file per API method, with no dependencies
 
 ---
 
-## Quick start
+[V4 methods](#v4-methods) · [V3 compatibility reference](#v3-methods)
+
+<a id="quick-start"></a>
+
+## Quick start (V4 — recommended)
 
 ```bash
 git clone https://github.com/Mojeshahr/vbnet-sms-webservice.git
 cd vbnet-sms-webservice
+cp .env.example .env
+```
 
-export PAYAM_RESAN_API_KEY='123456-XXXXXXXXXXXXXXX'
-export PAYAM_RESAN_SENDER='30004040'
+Open `.env` and set the API key and sender line from your account panel:
 
+```ini
+PAYAM_RESAN_API_KEY=123456-XXXXXXXXXXXXXXX
+PAYAM_RESAN_SENDER=30004040
+```
+
+The examples read environment variables; they do not load `.env` automatically.
+Export the values in the same terminal, then check your connection:
+
+```bash
+set -a
+. ./.env
+set +a
+
+dotnet run -p:Example=examples/v4/get-account-info.vb
+```
+
+This method sends nothing and spends no credit. If it prints your balance and
+allowed sender lines, the connection works. Each V4 example uses the production
+base URL `https://www.payam-resan.com/uapi/v4`.
+
+**Requires** the .NET 10 SDK. No NuGet package is needed: the examples use only
+`HttpClient` and `System.Text.Json`, both part of the framework.
+
+Before running a sending example, replace its sample recipients, text and values.
+Production sends spend credit; phonebook operations change account data.
+
+---
+
+## Which V4 method do I want
+
+| If you want to… | Use |
+|---|---|
+| send one text to several people with tracking ids | `Send` or `SendBulk` |
+| send a different text to each recipient | `SendMultiple` |
+| send a 4–8 digit code without a dedicated template | `SendOtp` |
+| read a code through a voice call, including to a landline | `SendVoiceOtp` |
+| send an approved template to one number | `SendTokenSingle` |
+| send template values in one semicolon-separated string | `SendTokenSingleConcatParam` |
+| send a template with tracking ids or different values per recipient | `SendTokenMulti` |
+| estimate the cost of a campaign before sending | `campaign/draft` |
+
+`Send` and `SendBulk` both use POST with the same request and response schemas.
+Both accept multiple recipients with individual tracking ids; the specification
+documents no behavioral difference beyond their endpoint paths. Prefer POST for
+template sending as well, to keep the key and template values out of URLs.
+
+---
+
+<a id="v4-methods"></a>
+
+## The V4 methods — recommended
+
+The 26 standalone examples in [examples/v4/](examples/v4/) cover every V4 operation,
+including both GET variants. Each file is a complete `Module Program`.
+
+For templates, set `PAYAM_RESAN_TEMPLATE_KEY` to an approved key from `GetToken`.
+For contact changes, set `PAYAM_RESAN_GROUP_ID` to an existing group id. For draft
+finalization and campaign reports, set `PAYAM_RESAN_CAMPAIGN_ID` to a campaign id.
+These settings are listed in [.env.example](.env.example).
+
+| Example | HTTP and path | What it does |
+|---|---|---|
+| [get-account-info.vb](examples/v4/get-account-info.vb) | `POST /GetAccountInfo` | Balance and allowed sender lines |
+| [send.vb](examples/v4/send.vb) | `POST /Send` | One text to recipients with tracking ids |
+| [send-bulk.vb](examples/v4/send-bulk.vb) | `POST /SendBulk` | One text to many recipients |
+| [send-multiple.vb](examples/v4/send-multiple.vb) | `POST /SendMultiple` | A different text per recipient |
+| [send-otp.vb](examples/v4/send-otp.vb) | `POST /SendOtp` | A 4–8 digit SMS code without a dedicated template |
+| [send-voice-otp.vb](examples/v4/send-voice-otp.vb) | `POST /SendVoiceOtp` | A 4–8 digit code by voice; also accepts landlines |
+| [send-token-multi.vb](examples/v4/send-token-multi.vb) | `POST /SendTokenMulti` | One approved template to several recipients |
+| [send-token-single.vb](examples/v4/send-token-single.vb) | `POST /SendTokenSingle` | A template with individual parameters |
+| [send-token-single-get.vb](examples/v4/send-token-single-get.vb) | `GET /SendTokenSingle` | The same, with query parameters |
+| [send-token-single-concat-param.vb](examples/v4/send-token-single-concat-param.vb) | `POST /SendTokenSingleConcatParam` | A template with semicolon-separated parameters |
+| [send-token-single-concat-param-get.vb](examples/v4/send-token-single-concat-param-get.vb) | `GET /SendTokenSingleConcatParam` | The same, with query parameters |
+| [get-token.vb](examples/v4/get-token.vb) | `POST /GetToken` | Templates and approval statuses; does not generate a login token |
+| [status-by-id.vb](examples/v4/status-by-id.vb) | `POST /StatusById` | Delivery status by message ids |
+| [status-by-user-trace-id.vb](examples/v4/status-by-user-trace-id.vb) | `POST /StatusByUserTraceId` | Delivery status by your tracking ids |
+| [get-inbox.vb](examples/v4/get-inbox.vb) | `POST /GetInbox` | Unread messages; returned messages are marked read |
+| [phonebook-groups.vb](examples/v4/phonebook-groups.vb) | `POST /phonebook/groups` | List phonebook groups |
+| [phonebook-group.vb](examples/v4/phonebook-group.vb) | `POST /phonebook/group` | Create a group |
+| [phonebook-group-with-contacts.vb](examples/v4/phonebook-group-with-contacts.vb) | `POST /phonebook/group-with-contacts` | Create a group with contacts |
+| [phonebook-contacts.vb](examples/v4/phonebook-contacts.vb) | `POST /phonebook/contacts` | Add or update group contacts |
+| [phonebook-contacts-remove.vb](examples/v4/phonebook-contacts-remove.vb) | `POST /phonebook/contacts/remove` | Remove group contacts |
+| [campaign-draft.vb](examples/v4/campaign-draft.vb) | `POST /campaign/draft` | Create a draft and cost estimate without sending |
+| [campaign-draft-finalize.vb](examples/v4/campaign-draft-finalize.vb) | `POST /campaign/draft/finalize` | Finalize a draft for sending |
+| [campaign-submit.vb](examples/v4/campaign-submit.vb) | `POST /campaign/submit` | Create and finalize a campaign in one request |
+| [campaign-get.vb](examples/v4/campaign-get.vb) | `POST /campaign/get` | Campaign progress and costs |
+| [campaign-search.vb](examples/v4/campaign-search.vb) | `POST /campaign/search` | Search campaigns, one page at a time |
+| [campaign-recipients.vb](examples/v4/campaign-recipients.vb) | `POST /campaign/recipients` | Campaign recipients and their statuses, one page at a time |
+
+### V4 requests and responses
+
+POST JSON uses `apiKey`, `templateKey`, `destination`, `p1`–`p10` or `p`.
+The two GET variants use `ApiKey`, `TemplateKey`, `Destination`, `P1`–`P10` or `P`.
+Keep this spelling and casing. Every example sends the optional HTTP header
+`source-app: fsc-vbnet`.
+
+HTTP `200` alone does not mean success. Check `success` before reading `result`;
+failures contain `errorCode`, `error` and sometimes `moreInfo`. HTTP `429` and other
+HTTP errors may lack the usual JSON envelope. API error `20` (`OtpApiLimitReached`)
+means the account's daily/nightly OTP quota is exhausted; HTTP `429` is request
+throttling. V3's error-code meanings do not apply to V4.
+
+Keep message, tracking, group and campaign ids as strings, including the `ids`
+and `userTraceIds` arrays. Phone numbers and sender lines remain `Long` values.
+Use a unique `userTraceId` where supported and check `StatusByUserTraceId` after
+an uncertain outcome before resending. The two single-template methods have no
+tracking-id input; use `SendTokenMulti` for a template with tracking, even for one
+recipient. Poll delivery statuses `0`, `1`, `2`, `3` and `10` again later, with a
+few minutes between requests; `8` means the id was not found. Branch on
+`statusCode`, not the Persian `status` text.
+
+`GetToken` lists templates; it does not generate login tokens. Template `status`
+values are `1` pending, `2` approved, `3` rejected and `4` permanently rejected.
+Template sending selects its sender line from the approved template, so the
+single-template requests do not take a `sender` field.
+`GetInbox` marks returned messages as read: run it in a background job and persist
+the messages immediately. The sender field is `from`; inbox `time` uses
+`yyyy-MM-dd HH:mm:ss` in Tehran local time.
+
+Phonebook contacts are matched by `mobile`. Adding an existing number updates
+its details. To replace a number, add the new contact successfully before removing
+the old one. Inspect the returned row `errors` even when `success` is true.
+`phonebook/groups` returns metadata and counts; there is no contact-list endpoint.
+
+### V4 campaigns and scheduling
+
+Timestamps use Tehran local time (`UTC+03:30`), without `Z` or an offset.
+For `date-time-local` fields use `YYYY-MM-DDTHH:mm:ss`, with optional fractional
+seconds. Request `sendTime: null` means immediate sending.
+
+`campaign/draft` estimates costs without sending. A failed draft finalization
+retains the draft; a failed `campaign/submit` deletes it. A missing response
+`scheduledAt` does not by itself prove immediate sending; check campaign status.
+Amounts are in rials, and `reducedCredit` is deducted credit minus refunded credit.
+`createdAt` is the creation time, not the requested sending time.
+
+Search and recipient reports return `items`, `page`, `totalPages` and `totalCount`.
+Start at page `1` and stop at `totalPages`; the server sets page size. Wait for
+`recipientsSeeded: true` before requesting recipients. Campaign recipient statuses
+use a separate table from delivery statuses. Completed processing does not prove
+every recipient received the message. Search lists campaigns created through the
+API, which may not include every campaign created in the account panel.
+
+### V4 checks without production sends
+
+Copy the selected example and replace `https://www.payam-resan.com/uapi/v4` with
+`https://www.payam-resan.com/uapi/v4/sandbox` in its request URL. Run the copy with
+the same runner and environment variables:
+
+```bash
+dotnet run -p:Example=/absolute/path/to/copied-example.vb
+```
+
+The sandbox sends no real messages and spends no credit. `SendMultiple` is not
+supported there; HTTP `404` or `405` is a failed check, not a successful send.
+Sandbox success does not verify production credentials, permissions or delivery.
+
+---
+
+<a id="v3-methods"></a>
+
+## The V3 methods — compatibility reference
+
+V3 remains available for existing integrations. For new work, use V4 above.
+V3 requests use `https://www.payam-resan.com/api/V3`, fields such as `ApiKey` and
+`TemplateKey`, and numeric `Long` message/tracking ids. Template parameters
+retain lowercase `p1`–`p10` or `p`. Each example also sends
+`source-app: fsc-vbnet` as an HTTP header.
+
+```bash
 dotnet run -p:Example=examples/v3/account-info.vb
 ```
 
-No NuGet package is needed. Each example uses only `HttpClient` and
-`System.Text.Json`, both part of the framework.
-
-Start with `account-info.vb`. It sends nothing, spends no credit, and if it
-answers then both the key and the connection are fine.
-
-## Why there is a project file here
-
-VB has no file-based apps. A `.cs` file can be run directly, but the VB compiler
-wants a project for every line it builds. So `run.vbproj` sits in the root, and
-its only job is to compile and run whichever single example you name.
-
-The examples do not depend on it. Each one is a complete `Module` and works
-unchanged inside any other console or WinForms project.
-
-## Before sending anything real
-
-There is a sandbox server that answers exactly like production but sends no
-message and spends no credit. Swap `V3` for `V3SandBox` in the URL. The one
-exception is `TokenList`, which the sandbox does not implement.
-
-## The methods
-
-| Example | Method | What it does |
+| Example | HTTP and path | What it does |
 |---|---|---|
-| [account-info.vb](examples/v3/account-info.vb) | `AccountInfo` | Credit and active lines |
-| [send.vb](examples/v3/send.vb) | `Send` | Simple send over `GET` |
-| [send-bulk.vb](examples/v3/send-bulk.vb) | `SendBulk` | One text to many recipients, with tracking ids |
-| [send-multiple.vb](examples/v3/send-multiple.vb) | `SendMultiple` | A separate text per recipient |
-| [token-list.vb](examples/v3/token-list.vb) | `TokenList` | The account's templates |
-| [send-token-single.vb](examples/v3/send-token-single.vb) | `SendTokenSingle` | Send a template to one number |
-| [send-token-single-get.vb](examples/v3/send-token-single-get.vb) | `SendTokenSingle` | The same, over `GET` |
-| [send-token-single-concat-param.vb](examples/v3/send-token-single-concat-param.vb) | `SendTokenSingleConcatParam` | Template values in one semicolon-separated `p` string |
-| [send-token-single-concat-param-get.vb](examples/v3/send-token-single-concat-param-get.vb) | `SendTokenSingleConcatParam` | The same, over `GET` |
-| [send-token-multi.vb](examples/v3/send-token-multi.vb) | `SendTokenMulti` | One template, many recipients |
-| [status-by-id.vb](examples/v3/status-by-id.vb) | `StatusById` | Status by the service's id |
-| [status-by-user-trace-id.vb](examples/v3/status-by-user-trace-id.vb) | `StatusByUserTraceId` | Status by your own id |
-| [get-inbox.vb](examples/v3/get-inbox.vb) | `GetInbox` | Messages people sent to your lines |
+| [account-info.vb](examples/v3/account-info.vb) | `POST /AccountInfo` | Balance and active sender lines |
+| [send.vb](examples/v3/send.vb) | `GET /Send` | One text to one or more numbers, over GET |
+| [send-bulk.vb](examples/v3/send-bulk.vb) | `POST /SendBulk` | One text to many recipients, with tracking ids |
+| [send-multiple.vb](examples/v3/send-multiple.vb) | `POST /SendMultiple` | A different text per recipient |
+| [send-token-single.vb](examples/v3/send-token-single.vb) | `POST /SendTokenSingle` | Send a template to one number |
+| [send-token-single-get.vb](examples/v3/send-token-single-get.vb) | `GET /SendTokenSingle` | The same, over GET |
+| [send-token-single-concat-param.vb](examples/v3/send-token-single-concat-param.vb) | `POST /SendTokenSingleConcatParam` | Send a template with its parameters in one string |
+| [send-token-single-concat-param-get.vb](examples/v3/send-token-single-concat-param-get.vb) | `GET /SendTokenSingleConcatParam` | The same, over GET |
+| [send-token-multi.vb](examples/v3/send-token-multi.vb) | `POST /SendTokenMulti` | One template, many recipients |
+| [token-list.vb](examples/v3/token-list.vb) | `POST /TokenList` | Your templates and their approval status |
+| [status-by-id.vb](examples/v3/status-by-id.vb) | `POST /StatusById` | Delivery status by the service's id |
+| [status-by-user-trace-id.vb](examples/v3/status-by-user-trace-id.vb) | `POST /StatusByUserTraceId` | Delivery status by your own id |
+| [get-inbox.vb](examples/v3/get-inbox.vb) | `POST /GetInbox` | Messages people sent to your lines |
 
-## On .NET Framework
+V3 `Send` is GET with comma-separated recipients. Prefer `SendBulk` in production
+for its POST body and per-recipient `UserTraceId`. The bulk, multiple and
+multi-template methods accept at most 99 recipients per request.
+`SendTokenSingleConcatParam` takes placeholder values in one semicolon-separated
+`p` string, in placeholder order, instead of individual `p1`–`p10` fields.
 
-These are written and tested on .NET 10. The code compiles unchanged on .NET
-Framework 4.8 with one difference: `System.Text.Json` is not part of that
-framework, so you need its NuGet package there.
+Check V3 `Success`, `ErrorCode`, `Error` and `Result`; HTTP `200` alone does not
+prove success, and HTTP errors may lack the envelope. V3 API error `20` means too
+many requests. After a timeout, check `StatusByUserTraceId` before resending;
+status `8` means the id was not found. Poll statuses `0`, `1`, `2`, `3` and `10`
+again later. `SendTokenSingle` and `SendTokenSingleConcatParam` have no tracking-id
+input. Template statuses are `1` pending, `2` approved and `3` rejected.
 
-## Using this in your own project
+V3 `GetInbox` permanently removes returned messages; save them immediately in a
+background job. Its sender field is `Form`. For safe checks, replace `/api/V3/`
+with `/api/V3SandBox/` in a copy. Sandbox templates, balance and sender lines are
+simulated, and it accepts the example key; use production to verify real account
+information.
 
-Every example is deliberately free of any dependency on this repository, so
-copying the body into your own service is enough. In a WinForms app, drop the
-body of the async function straight into an `Async Sub Button_Click` and leave
-the `Await` calls alone.
+---
 
-If you would rather work with typed classes than with `JsonNode`, change only
-the response-reading part; the request shape is the same:
+## Using the examples in your own project
+
+### 1. Copy the example
+
+Each file is independent of this repository. Copy the async function into your
+service and keep its `Await` calls. In WinForms, await it from an
+`Async Sub Button_Click`; in WPF or ASP.NET, await it from the appropriate handler.
+
+VB cannot use an async `Main`, so the console wrapper calls
+`GetAwaiter().GetResult()` exactly once. Keep that blocking call at the console
+entry point; do not move it into a UI or web request handler.
+
+### 2. Take only the request shape
+
+If your project already has an HTTP client, copy the V4 JSON body and response
+checks. Keep string ids, numeric phone numbers and exact field casing. If using
+typed classes, map V4 JSON names explicitly:
 
 ```vb
+Imports System.Text.Json.Serialization
+
 Public Class SendResult
-    Public Property Id As Long
-    Public Property UserTraceId As Long?
+    <JsonPropertyName("id")>
+    Public Property Id As String
+    <JsonPropertyName("userTraceId")>
+    Public Property UserTraceId As String
+    <JsonPropertyName("parts")>
+    Public Property Parts As Integer
+    <JsonPropertyName("credit")>
+    Public Property Credit As Decimal
 End Class
 
 Public Class SendResponse
+    <JsonPropertyName("success")>
     Public Property Success As Boolean
+    <JsonPropertyName("errorCode")>
     Public Property ErrorCode As Integer?
+    <JsonPropertyName("error")>
     Public Property [Error] As String
+    <JsonPropertyName("moreInfo")>
+    Public Property MoreInfo As String
+    <JsonPropertyName("result")>
     Public Property Result As SendResult()
 End Class
 ```
 
-The brackets around `[Error]` are required, because `Error` is a VB keyword.
+The brackets around `[Error]` are required: `Error` is a VB keyword.
 
-An installable NuGet package is planned and will be published in its own
-repository.
+### Runtime and runner
+
+VB needs a project file to compile. [run.vbproj](run.vbproj) compiles exactly the
+single example selected by `-p:Example=...`; each example itself is a complete
+module that can be used in another console project.
+
+The examples are built on .NET 10. On .NET Framework 4.8, install
+`System.Text.Json` through NuGet because it is not included in that framework.
+
+---
 
 ## Things that will save you time
 
-**`EnsureSuccessStatusCode` proves nothing here.** The service answers `200` to
-everything, including a wrong key. Decide on the `Success` field.
+Keep `Option Strict On` and `Option Infer On` at the top of the copied file.
+Projects that disable inference otherwise fail to compile `Dim x = ...` under
+strict typing.
 
-**Write the `Success` check in two steps, not as one comparison.** In VB, a
-comparison against a null is itself null, and `If` sends that down the `Else`
-branch. So `If response?("Success")?.GetValue(Of Boolean)() <> True` silently
-lets through a response that has no `Success` field at all. Test that the field
-is there, then test its value, the way every example here does.
+Check that the `success` field exists before reading its Boolean value. In VB,
+a nullable comparison such as `If response?("success")?.GetValue(Of Boolean)() <> True`
+can let a missing field through. Keep the two-step check used in these examples.
 
-**A VB entry point cannot be `Async`.** That is why each example has a
-synchronous `Main` calling one async function, with
-`GetAwaiter().GetResult()` in that single place. It is harmless in a console
-app; the same call inside WinForms or ASP.NET deadlocks, so do not move it into
-the body.
+Use phone numbers such as `9121112222` or `989121112222`, without a leading zero
+or `+`. Keep the `L` suffix on numeric phone literals so they do not overflow
+`Integer`. `FormUrlEncodedContent` already encodes GET parameters once; do not
+call `UrlEncode` beforehand.
 
-**Keep the two `Option` lines at the top of the file.** Many VB projects,
-especially ones carried over from .NET Framework, have `Option Infer` turned
-off, and without those lines every `Dim x = ...` in these files fails to
-compile.
+## Keeping the key safe
 
-**Recipient numbers carry no leading zero.** Use `9121112222`, or
-`989121112222` with the country code. A number that does not start with `9` or
-`989` returns error code `13`.
+The key belongs in a server environment variable. Never commit it, embed it in
+browser JavaScript, or ship it in a desktop/mobile assembly: compiled strings
+are readable. A desktop app should call a server you control that holds the key.
+Prefer POST to keep secrets out of URLs and logs. If a key leaks, revoke it in
+the panel and issue a new one.
 
-**Do not encode the text twice.** In `send.vb`, `FormUrlEncodedContent` already
-does it once. Call `UrlEncode` beforehand and the message arrives full of
-`%D8`.
-
-**Send a unique `UserTraceId` per recipient.** After a timeout it is the only
-way to learn whether the message was registered.
-
-## Key safety
-
-The key is a secret. It does not belong in a code repository, in browser
-JavaScript, or in a mobile app bundle. It belongs in an environment variable,
-which is where every example here reads it from.
-
-If a key leaks, issue a new one from the panel. A deleted key never comes back.
+---
 
 ## Layout
 
 | Path | What it holds |
 |---|---|
-| `examples/v3/` | One self-contained example per service operation |
-| `run.vbproj` | The runner, and the only file here that is not an example |
-| `.env.example` | The environment variables the examples read |
+| [examples/v4/](examples/v4/) | 26 standalone examples for the recommended API version |
+| [examples/v3/](examples/v3/) | 13 standalone examples for compatibility |
+| [run.vbproj](run.vbproj) | Runner for one selected example |
+| [.env.example](.env.example) | Environment variable template |
 
-The `v3` in the path is deliberate. A new service version means a new
-`examples/v<n>/`, with the existing folder left alone.
+Versioned directories keep V4 and V3 examples separate.
+
+---
 
 ## Documentation and support
 
