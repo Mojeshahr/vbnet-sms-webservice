@@ -5,10 +5,10 @@
   می‌خواهد. این پروژه همان فایل است و تنها کاری که می‌کند این است که هر بار
   دقیقاً یک نمونه را کامپایل کند و اجرا کند:
 
-      dotnet run -p:Example=examples/v3/account-info.vb
+      dotnet run -p:Example=examples/v4/get-account-info.vb
 
   به همین دلیل EnableDefaultCompileItems خاموش است. روشن که باشد، MSBuild هر
-  یازده نمونه را با هم برمی‌دارد و یازده Module Program همنام به خطای BC30179
+  همه نمونه‌ها را با هم برمی‌دارد و Module Programهای همنام به خطای BC30179
   می‌خورند.
 
   RootNamespace عمداً خالی است. VB نام پروژه را به‌عنوان فضای‌نام ریشه روی همه
@@ -33,7 +33,7 @@
   </ItemGroup>
 
   <Target Name="RequireExample" BeforeTargets="Build" Condition="'$(Example)' == ''">
-    <Error Text="کدام نمونه؟ مسیرش را بدهید: dotnet run -p:Example=examples/v3/account-info.vb" />
+    <Error Text="کدام نمونه؟ مسیرش را بدهید: dotnet run -p:Example=examples/v4/get-account-info.vb" />
   </Target>
 
 </Project>
